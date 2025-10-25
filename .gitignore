@@ -1,0 +1,33 @@
+# IDE/editor files
+.vscode/
+.idea/
+*.swp
+*.swo
+*.bak
+*~
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+
+# Coverage/test reports
+coverage*
+*.cov
+*.coverprofile
+
+# Docker artifacts
+*.pid
+tmp/
+
+.idea/*
+
+# Binaries
+main
+order-service/main
+inventory-service/main
+
+.env
+deployments/.env

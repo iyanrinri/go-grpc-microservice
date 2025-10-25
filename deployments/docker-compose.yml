@@ -1,0 +1,64 @@
+services:
+  postgres:
+    image: postgres:15-alpine
+    container_name: synapsis-postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-secret123}
+      POSTGRES_DB: ${POSTGRES_DB:-postgres}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./init-db.sh:/docker-entrypoint-initdb.d/init-db.sh
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - synapsis-network
+
+  # Inventory Service
+  inventory-service:
+    build:
+      context: ../inventory-service
+      dockerfile: Dockerfile
+    container_name: synapsis-inventory
+    environment:
+      DATABASE_URL: ${INVENTORY_DATABASE_URL:-postgresql://postgres:secret123@postgres:5432/inventory_db}
+      GRPC_PORT: ${INVENTORY_GRPC_PORT:-:50052}
+    ports:
+      - "50052:50052"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - synapsis-network
+    restart: unless-stopped
+
+  # Order Service
+  order-service:
+    build:
+      context: ../order-service
+      dockerfile: Dockerfile
+    container_name: synapsis-order
+    environment:
+      DATABASE_URL: ${ORDER_DATABASE_URL:-postgresql://postgres:secret123@postgres:5432/order_db}
+      INVENTORY_GRPC_ADDR: ${ORDER_INVENTORY_GRPC_ADDR:-inventory-service:50052}
+      HTTP_PORT: ${ORDER_HTTP_PORT:-:8800}
+    ports:
+      - "8800:8800"
+    depends_on:
+      - postgres
+      - inventory-service
+    networks:
+      - synapsis-network
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+
+networks:
+  synapsis-network:
+    driver: bridge
